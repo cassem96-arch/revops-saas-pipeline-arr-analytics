@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RevOps SaaS Pipeline &amp; ARR Analytics | Elliot Cassem</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#F8FAFC; --card:#FFF; --ink:#0F172A; --muted:#64748B; --border:#E2E8F0; --accent:#0F766E; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:#0F172A; color:#FFF; padding:18px 28px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+    header h1 { margin:0; font-size:1.25rem; }
+    header p { margin:3px 0 0; font-size:0.85rem; color:#94A3B8; }
+    .pill { background:#115E59; color:#CCFBF1; padding:5px 11px; border-radius:999px; font-size:0.78rem; font-weight:600; }
+    .wrap { max-width:1280px; margin:0 auto; padding:20px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:14px; margin-bottom:18px; }
+    .kpi { background:var(--card); border:1px solid var(--border); border-top:3px solid var(--accent); border-radius:10px; padding:14px 16px; }
+    .kpi .l { font-size:0.75rem; color:var(--muted); font-weight:600; text-transform:uppercase; }
+    .kpi .v { font-size:1.5rem; font-weight:700; margin-top:6px; }
+    .kpi .s { font-size:0.78rem; color:var(--muted); margin-top:3px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(450px,1fr)); gap:16px; margin-bottom:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; }
+    .card h2 { margin:0 0 12px; font-size:1rem; }
+    table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-size:0.76rem; text-transform:uppercase; }
+    td.num, th.num { text-align:right; }
+    footer { text-align:center; color:var(--muted); font-size:0.8rem; padding:18px 0 28px; }
+    @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>B2B SaaS RevOps Pipeline, ARR &amp; Quota Analytics</h1>
+      <p>DuckDB SQL Models + OpenPyXL Executive Workbook &middot; 24-Month Synthetic SaaS Dataset (2025&ndash;2026)</p>
+    </div>
+    <span class="pill">ARR Bridge Verified ($0.00 Diff)</span>
+  </header>
+  <div class="wrap">
+    <div class="kpis">
+      <div class="kpi"><div class="l">Ending ARR (Dec 2026)</div><div class="v" id="kArr">-</div><div class="s" id="kGrowth">-</div></div>
+      <div class="kpi" style="border-top-color:#1D4ED8"><div class="l">Avg Annualized NRR</div><div class="v" id="kNrr">-</div><div class="s" id="kGrr">-</div></div>
+      <div class="kpi" style="border-top-color:#2563EB"><div class="l">Opp &rarr; Win Rate</div><div class="v" id="kWin">-</div><div class="s" id="kCycle">-</div></div>
+      <div class="kpi" style="border-top-color:#D97706"><div class="l">Avg Won ACV</div><div class="v" id="kAcv">-</div><div class="s" id="kOpenPipe">-</div></div>
+      <div class="kpi" style="border-top-color:#16A34A"><div class="l">Commit Forecast Accuracy</div><div class="v" id="kFc">-</div><div class="s" id="kWeightedFc">-</div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Ending ARR Trajectory (2025&ndash;2026)</h2><canvas id="arrChart" height="145"></canvas></div>
+      <div class="card"><h2>Sales Funnel Volume (MQL &rarr; Closed Won)</h2><canvas id="funnelChart" height="145"></canvas></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>2026 Rep Quota Attainment Scorecard</h2>
+        <table>
+          <thead><tr><th>Rep</th><th>Segment</th><th class="num">Quota</th><th class="num">Won ARR</th><th class="num">Attain %</th></tr></thead>
+          <tbody id="repTable"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Lead Source Conversion &amp; Won ARR</h2>
+        <table>
+          <thead><tr><th>Source</th><th class="num">MQLs</th><th class="num">MQL&rarr;SQL</th><th class="num">Win %</th><th class="num">Won ARR</th></tr></thead>
+          <tbody id="srcTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer>Built by Elliot Cassem &middot; Reproducible synthetic data (seed=42) &middot; <a href="https://github.com/cassem96-arch/revops-saas-pipeline-arr-analytics">View Repository on GitHub</a></footer>
+  <script>
+    const D = __PAYLOAD_JSON__;
+    const k = D.kpis;
+    document.getElementById("kArr").textContent = "$" + (k.ending_arr / 1e6).toFixed(2) + "M";
+    document.getElementById("kGrowth").textContent = "+" + k.arr_growth_pct.toFixed(1) + "% from $" + (k.starting_arr / 1e6).toFixed(2) + "M";
+    document.getElementById("kNrr").textContent = k.avg_annualized_nrr_pct.toFixed(1) + "%";
+    document.getElementById("kGrr").textContent = "Avg Annualized GRR: " + k.avg_annualized_grr_pct.toFixed(1) + "%";
+    document.getElementById("kWin").textContent = k.opp_to_win_pct.toFixed(1) + "%";
+    document.getElementById("kCycle").textContent = "Avg won cycle: " + k.avg_won_cycle_days.toFixed(1) + " days";
+    document.getElementById("kAcv").textContent = "$" + Math.round(k.avg_won_acv).toLocaleString();
+    document.getElementById("kOpenPipe").textContent = "Open Pipeline: $" + (k.open_pipeline_arr / 1e6).toFixed(2) + "M";
+    document.getElementById("kFc").textContent = k.avg_commit_accuracy_pct.toFixed(1) + "%";
+    document.getElementById("kWeightedFc").textContent = "Weighted forecast: " + k.avg_weighted_accuracy_pct.toFixed(1) + "%";
+
+    new Chart(document.getElementById("arrChart"), {
+      type: "line",
+      data: {
+        labels: D.arr_waterfall.map(a => a.year_month),
+        datasets: [{ label: "Ending ARR ($M)", data: D.arr_waterfall.map(a => +(a.ending_arr / 1e6).toFixed(2)), borderColor: "#1D4ED8", backgroundColor: "rgba(29,78,216,0.12)", fill: true, tension: 0.2 }]
+      },
+      options: { responsive: true }
+    });
+
+    new Chart(document.getElementById("funnelChart"), {
+      type: "bar",
+      data: {
+        labels: ["MQL", "SQL", "Opportunity", "Closed Won"],
+        datasets: [{ label: "Count", data: [k.total_mqls, k.total_sqls, k.total_opps, k.total_closed_won], backgroundColor: ["#1E3A8A", "#2563EB", "#0D9488", "#16A34A"] }]
+      },
+      options: { indexAxis: "y", responsive: true }
+    });
+
+    const rt = document.getElementById("repTable");
+    D.reps_2026.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + r.rep_name + "</td><td>" + r.segment + "</td><td class='num'>$" + Math.round(r.annual_quota).toLocaleString() + "</td><td class='num'>$" + Math.round(r.closed_won_arr_2026).toLocaleString() + "</td><td class='num'>" + r.quota_attainment_pct.toFixed(1) + "%</td>";
+      rt.appendChild(tr);
+    });
+
+    const st = document.getElementById("srcTable");
+    D.funnel_by_source.forEach(s => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + s.lead_source + "</td><td class='num'>" + s.mqls.toLocaleString() + "</td><td class='num'>" + s.mql_to_sql_pct.toFixed(1) + "%</td><td class='num'>" + s.win_rate_pct.toFixed(1) + "%</td><td class='num'>$" + Math.round(s.won_arr).toLocaleString() + "</td>";
+      st.appendChild(tr);
+    });
+  </script>
+</body>
+</html>

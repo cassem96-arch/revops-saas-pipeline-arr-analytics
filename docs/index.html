@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RevOps SaaS Pipeline &amp; ARR Analytics | Elliot Cassem</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#F8FAFC; --card:#FFF; --ink:#0F172A; --muted:#64748B; --border:#E2E8F0; --accent:#0F766E; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:#0F172A; color:#FFF; padding:18px 28px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+    header h1 { margin:0; font-size:1.25rem; }
+    header p { margin:3px 0 0; font-size:0.85rem; color:#94A3B8; }
+    .pill { background:#115E59; color:#CCFBF1; padding:5px 11px; border-radius:999px; font-size:0.78rem; font-weight:600; }
+    .wrap { max-width:1280px; margin:0 auto; padding:20px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:14px; margin-bottom:18px; }
+    .kpi { background:var(--card); border:1px solid var(--border); border-top:3px solid var(--accent); border-radius:10px; padding:14px 16px; }
+    .kpi .l { font-size:0.75rem; color:var(--muted); font-weight:600; text-transform:uppercase; }
+    .kpi .v { font-size:1.5rem; font-weight:700; margin-top:6px; }
+    .kpi .s { font-size:0.78rem; color:var(--muted); margin-top:3px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(450px,1fr)); gap:16px; margin-bottom:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 18px; }
+    .card h2 { margin:0 0 12px; font-size:1rem; }
+    table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-size:0.76rem; text-transform:uppercase; }
+    td.num, th.num { text-align:right; }
+    footer { text-align:center; color:var(--muted); font-size:0.8rem; padding:18px 0 28px; }
+    @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>B2B SaaS RevOps Pipeline, ARR &amp; Quota Analytics</h1>
+      <p>DuckDB SQL Models + OpenPyXL Executive Workbook &middot; 24-Month Synthetic SaaS Dataset (2025&ndash;2026)</p>
+    </div>
+    <span class="pill">ARR Bridge Verified ($0.00 Diff)</span>
+  </header>
+  <div class="wrap">
+    <div class="kpis">
+      <div class="kpi"><div class="l">Ending ARR (Dec 2026)</div><div class="v" id="kArr">-</div><div class="s" id="kGrowth">-</div></div>
+      <div class="kpi" style="border-top-color:#1D4ED8"><div class="l">Avg Annualized NRR</div><div class="v" id="kNrr">-</div><div class="s" id="kGrr">-</div></div>
+      <div class="kpi" style="border-top-color:#2563EB"><div class="l">Opp &rarr; Win Rate</div><div class="v" id="kWin">-</div><div class="s" id="kCycle">-</div></div>
+      <div class="kpi" style="border-top-color:#D97706"><div class="l">Avg Won ACV</div><div class="v" id="kAcv">-</div><div class="s" id="kOpenPipe">-</div></div>
+      <div class="kpi" style="border-top-color:#16A34A"><div class="l">Commit Forecast Accuracy</div><div class="v" id="kFc">-</div><div class="s" id="kWeightedFc">-</div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Ending ARR Trajectory (2025&ndash;2026)</h2><canvas id="arrChart" height="145"></canvas></div>
+      <div class="card"><h2>Sales Funnel Volume (MQL &rarr; Closed Won)</h2><canvas id="funnelChart" height="145"></canvas></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>2026 Rep Quota Attainment Scorecard</h2>
+        <table>
+          <thead><tr><th>Rep</th><th>Segment</th><th class="num">Quota</th><th class="num">Won ARR</th><th class="num">Attain %</th></tr></thead>
+          <tbody id="repTable"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Lead Source Conversion &amp; Won ARR</h2>
+        <table>
+          <thead><tr><th>Source</th><th class="num">MQLs</th><th class="num">MQL&rarr;SQL</th><th class="num">Win %</th><th class="num">Won ARR</th></tr></thead>
+          <tbody id="srcTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer>Built by Elliot Cassem &middot; Reproducible synthetic data (seed=42) &middot; <a href="https://github.com/cassem96-arch/revops-saas-pipeline-arr-analytics">View Repository on GitHub</a></footer>
+  <script>
+    const D = {"kpis": {"starting_arr": 8400000.0, "ending_arr": 24875831.56, "arr_growth_pct": 196.14, "avg_annualized_nrr_pct": 105.99, "avg_annualized_grr_pct": 84.33, "avg_commit_accuracy_pct": 95.59, "avg_weighted_accuracy_pct": 92.19, "total_mqls": 3600, "total_sqls": 1568, "total_opps": 997, "total_closed_won": 299, "mql_to_sql_pct": 43.56, "sql_to_opp_pct": 63.58, "opp_to_win_pct": 29.99, "overall_mql_to_win_pct": 8.31, "avg_won_cycle_days": 62.7, "avg_won_acv": 49653.47, "total_new_bookings": 14846386.79, "open_pipeline_arr": 2721640.84, "weighted_open_pipeline": 1428864.74}, "arr_waterfall": [{"year_month": "2025-01", "beginning_arr": 8400000.0, "new_arr": 28411.8, "expansion_arr": 201159.55, "contraction_arr": 38917.8, "churn_arr": 61920.53, "ending_arr": 8528733.02, "bridge_check_diff": 0.0, "monthly_nrr_pct": 101.19, "monthly_grr_pct": 98.8, "annualized_nrr_pct": 115.31, "annualized_grr_pct": 86.51}, {"year_month": "2025-02", "beginning_arr": 8528733.02, "new_arr": 126631.19, "expansion_arr": 140979.56, "contraction_arr": 43161.34, "churn_arr": 70618.35, "ending_arr": 8682564.08, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.32, "monthly_grr_pct": 98.67, "annualized_nrr_pct": 103.89, "annualized_grr_pct": 85.12}, {"year_month": "2025-03", "beginning_arr": 8682564.08, "new_arr": 607336.1, "expansion_arr": 196398.31, "contraction_arr": 48248.83, "churn_arr": 69402.0, "ending_arr": 9368647.66, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.91, "monthly_grr_pct": 98.64, "annualized_nrr_pct": 111.44, "annualized_grr_pct": 84.9}, {"year_month": "2025-04", "beginning_arr": 9368647.66, "new_arr": 477894.02, "expansion_arr": 167300.33, "contraction_arr": 48611.69, "churn_arr": 68080.47, "ending_arr": 9897149.85, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.54, "monthly_grr_pct": 98.75, "annualized_nrr_pct": 106.68, "annualized_grr_pct": 86.04}, {"year_month": "2025-05", "beginning_arr": 9897149.85, "new_arr": 691319.19, "expansion_arr": 180409.76, "contraction_arr": 40975.79, "churn_arr": 84891.13, "ending_arr": 10643011.88, "bridge_check_diff": -0.0, "monthly_nrr_pct": 100.55, "monthly_grr_pct": 98.73, "annualized_nrr_pct": 106.82, "annualized_grr_pct": 85.76}, {"year_month": "2025-06", "beginning_arr": 10643011.88, "new_arr": 758475.73, "expansion_arr": 207177.12, "contraction_arr": 67979.44, "churn_arr": 77224.48, "ending_arr": 11463460.81, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.58, "monthly_grr_pct": 98.64, "annualized_nrr_pct": 107.22, "annualized_grr_pct": 84.8}, {"year_month": "2025-07", "beginning_arr": 11463460.81, "new_arr": 371779.99, "expansion_arr": 264201.24, "contraction_arr": 58934.49, "churn_arr": 110440.9, "ending_arr": 11930066.65, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.83, "monthly_grr_pct": 98.52, "annualized_nrr_pct": 110.39, "annualized_grr_pct": 83.64}, {"year_month": "2025-08", "beginning_arr": 11930066.65, "new_arr": 700482.3, "expansion_arr": 239993.76, "contraction_arr": 75352.16, "churn_arr": 111136.9, "ending_arr": 12684053.65, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.45, "monthly_grr_pct": 98.44, "annualized_nrr_pct": 105.52, "annualized_grr_pct": 82.77}, {"year_month": "2025-09", "beginning_arr": 12684053.65, "new_arr": 724976.22, "expansion_arr": 178981.32, "contraction_arr": 57853.25, "churn_arr": 135615.63, "ending_arr": 13394542.31, "bridge_check_diff": 0.0, "monthly_nrr_pct": 99.89, "monthly_grr_pct": 98.47, "annualized_nrr_pct": 98.64, "annualized_grr_pct": 83.16}, {"year_month": "2025-10", "beginning_arr": 13394542.31, "new_arr": 386441.46, "expansion_arr": 247993.6, "contraction_arr": 84566.96, "churn_arr": 138563.85, "ending_arr": 13805846.56, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.19, "monthly_grr_pct": 98.33, "annualized_nrr_pct": 102.25, "annualized_grr_pct": 81.74}, {"year_month": "2025-11", "beginning_arr": 13805846.56, "new_arr": 789670.73, "expansion_arr": 239197.05, "contraction_arr": 88784.0, "churn_arr": 108889.13, "ending_arr": 14637041.21, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.3, "monthly_grr_pct": 98.57, "annualized_nrr_pct": 103.67, "annualized_grr_pct": 84.11}, {"year_month": "2025-12", "beginning_arr": 14637041.21, "new_arr": 757106.05, "expansion_arr": 208630.59, "contraction_arr": 84567.41, "churn_arr": 147855.29, "ending_arr": 15370355.15, "bridge_check_diff": 0.0, "monthly_nrr_pct": 99.84, "monthly_grr_pct": 98.41, "annualized_nrr_pct": 98.07, "annualized_grr_pct": 82.52}, {"year_month": "2026-01", "beginning_arr": 15370355.15, "new_arr": 643527.66, "expansion_arr": 284598.65, "contraction_arr": 56772.52, "churn_arr": 139507.86, "ending_arr": 16102201.08, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.57, "monthly_grr_pct": 98.72, "annualized_nrr_pct": 107.12, "annualized_grr_pct": 85.71}, {"year_month": "2026-02", "beginning_arr": 16102201.08, "new_arr": 518858.23, "expansion_arr": 344306.41, "contraction_arr": 90482.58, "churn_arr": 125258.43, "ending_arr": 16749624.71, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.8, "monthly_grr_pct": 98.66, "annualized_nrr_pct": 110.01, "annualized_grr_pct": 85.06}, {"year_month": "2026-03", "beginning_arr": 16749624.71, "new_arr": 399242.65, "expansion_arr": 296188.54, "contraction_arr": 87037.58, "churn_arr": 116694.11, "ending_arr": 17241324.21, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.55, "monthly_grr_pct": 98.78, "annualized_nrr_pct": 106.83, "annualized_grr_pct": 86.34}, {"year_month": "2026-04", "beginning_arr": 17241324.21, "new_arr": 599536.88, "expansion_arr": 387270.56, "contraction_arr": 58780.44, "churn_arr": 145391.75, "ending_arr": 18023959.46, "bridge_check_diff": -0.0, "monthly_nrr_pct": 101.06, "monthly_grr_pct": 98.82, "annualized_nrr_pct": 113.52, "annualized_grr_pct": 86.68}, {"year_month": "2026-05", "beginning_arr": 18023959.46, "new_arr": 901758.63, "expansion_arr": 407240.37, "contraction_arr": 92240.71, "churn_arr": 176720.37, "ending_arr": 19063997.38, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.77, "monthly_grr_pct": 98.51, "annualized_nrr_pct": 109.6, "annualized_grr_pct": 83.49}, {"year_month": "2026-06", "beginning_arr": 19063997.38, "new_arr": 760329.25, "expansion_arr": 312569.02, "contraction_arr": 91164.99, "churn_arr": 182352.87, "ending_arr": 19863377.79, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.2, "monthly_grr_pct": 98.57, "annualized_nrr_pct": 102.49, "annualized_grr_pct": 84.08}, {"year_month": "2026-07", "beginning_arr": 19863377.79, "new_arr": 456719.97, "expansion_arr": 454539.68, "contraction_arr": 110682.37, "churn_arr": 143291.08, "ending_arr": 20520663.99, "bridge_check_diff": 0.0, "monthly_nrr_pct": 101.01, "monthly_grr_pct": 98.72, "annualized_nrr_pct": 112.81, "annualized_grr_pct": 85.69}, {"year_month": "2026-08", "beginning_arr": 20520663.99, "new_arr": 867908.86, "expansion_arr": 317309.55, "contraction_arr": 130637.82, "churn_arr": 179969.91, "ending_arr": 21395274.67, "bridge_check_diff": -0.0, "monthly_nrr_pct": 100.03, "monthly_grr_pct": 98.49, "annualized_nrr_pct": 100.39, "annualized_grr_pct": 83.27}, {"year_month": "2026-09", "beginning_arr": 21395274.67, "new_arr": 471540.17, "expansion_arr": 338873.78, "contraction_arr": 105750.57, "churn_arr": 141885.19, "ending_arr": 21958052.86, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.43, "monthly_grr_pct": 98.84, "annualized_nrr_pct": 105.24, "annualized_grr_pct": 86.96}, {"year_month": "2026-10", "beginning_arr": 21958052.86, "new_arr": 1073740.85, "expansion_arr": 330506.39, "contraction_arr": 146677.77, "churn_arr": 191543.08, "ending_arr": 23024079.25, "bridge_check_diff": 0.0, "monthly_nrr_pct": 99.96, "monthly_grr_pct": 98.46, "annualized_nrr_pct": 99.58, "annualized_grr_pct": 83.0}, {"year_month": "2026-11", "beginning_arr": 23024079.25, "new_arr": 632984.23, "expansion_arr": 379646.95, "contraction_arr": 150233.66, "churn_arr": 253136.42, "ending_arr": 23633340.35, "bridge_check_diff": -0.0, "monthly_nrr_pct": 99.9, "monthly_grr_pct": 98.25, "annualized_nrr_pct": 98.77, "annualized_grr_pct": 80.89}, {"year_month": "2026-12", "beginning_arr": 23633340.35, "new_arr": 1099714.63, "expansion_arr": 539833.24, "contraction_arr": 141572.34, "churn_arr": 255484.32, "ending_arr": 24875831.56, "bridge_check_diff": 0.0, "monthly_nrr_pct": 100.6, "monthly_grr_pct": 98.32, "annualized_nrr_pct": 107.5, "annualized_grr_pct": 81.6}], "reps_2026": [{"rep_id": 10, "rep_name": "Chloe Bennett", "territory": "EMEA", "segment": "Enterprise", "annual_quota": 1050000, "opps_2026": 58.0, "wins_2026": 23.0, "closed_won_arr_2026": 1426473.08, "quota_attainment_pct": 135.85, "avg_cycle_days": 85.3}, {"rep_id": 4, "rep_name": "Rachel Brooks", "territory": "North America West", "segment": "Enterprise", "annual_quota": 1100000, "opps_2026": 55.0, "wins_2026": 19.0, "closed_won_arr_2026": 1263618.5, "quota_attainment_pct": 114.87, "avg_cycle_days": 77.8}, {"rep_id": 1, "rep_name": "Jordan Ellis", "territory": "North America East", "segment": "Enterprise", "annual_quota": 1200000, "opps_2026": 71.0, "wins_2026": 18.0, "closed_won_arr_2026": 1208142.33, "quota_attainment_pct": 100.68, "avg_cycle_days": 80.2}, {"rep_id": 3, "rep_name": "Carlos Vega", "territory": "North America West", "segment": "Enterprise", "annual_quota": 1200000, "opps_2026": 58.0, "wins_2026": 14.0, "closed_won_arr_2026": 1165737.38, "quota_attainment_pct": 97.14, "avg_cycle_days": 73.6}, {"rep_id": 12, "rep_name": "Hannah Scott", "territory": "North America Central", "segment": "Enterprise", "annual_quota": 1100000, "opps_2026": 62.0, "wins_2026": 13.0, "closed_won_arr_2026": 842048.07, "quota_attainment_pct": 76.55, "avg_cycle_days": 85.3}, {"rep_id": 2, "rep_name": "Maya Lin", "territory": "North America East", "segment": "Enterprise", "annual_quota": 1200000, "opps_2026": 38.0, "wins_2026": 12.0, "closed_won_arr_2026": 827992.92, "quota_attainment_pct": 69.0, "avg_cycle_days": 82.4}, {"rep_id": 11, "rep_name": "Mateo Silva", "territory": "EMEA", "segment": "Mid-Market", "annual_quota": 680000, "opps_2026": 44.0, "wins_2026": 14.0, "closed_won_arr_2026": 350272.91, "quota_attainment_pct": 51.51, "avg_cycle_days": 42.9}, {"rep_id": 9, "rep_name": "Noah Kim", "territory": "North America West", "segment": "Mid-Market", "annual_quota": 750000, "opps_2026": 50.0, "wins_2026": 13.0, "closed_won_arr_2026": 359975.34, "quota_attainment_pct": 48.0, "avg_cycle_days": 40.8}, {"rep_id": 8, "rep_name": "Sofia Rossi", "territory": "North America Central", "segment": "Mid-Market", "annual_quota": 700000, "opps_2026": 43.0, "wins_2026": 11.0, "closed_won_arr_2026": 285390.82, "quota_attainment_pct": 40.77, "avg_cycle_days": 42.2}, {"rep_id": 5, "rep_name": "Devon Carter", "territory": "North America East", "segment": "Mid-Market", "annual_quota": 750000, "opps_2026": 37.0, "wins_2026": 9.0, "closed_won_arr_2026": 247588.83, "quota_attainment_pct": 33.01, "avg_cycle_days": 37.0}, {"rep_id": 7, "rep_name": "Liam O'Connor", "territory": "North America Central", "segment": "Mid-Market", "annual_quota": 700000, "opps_2026": 50.0, "wins_2026": 8.0, "closed_won_arr_2026": 219030.92, "quota_attainment_pct": 31.29, "avg_cycle_days": 38.8}, {"rep_id": 6, "rep_name": "Aisha Patel", "territory": "North America East", "segment": "Mid-Market", "annual_quota": 750000, "opps_2026": 45.0, "wins_2026": 10.0, "closed_won_arr_2026": 229590.91, "quota_attainment_pct": 30.61, "avg_cycle_days": 38.8}], "funnel_by_source": [{"lead_source": "Inbound Organic", "mqls": 1074.0, "sqls": 506.0, "opps": 318.0, "wins": 85.0, "mql_to_sql_pct": 47.11, "win_rate_pct": 26.73, "won_arr": 4259006.47}, {"lead_source": "Outbound SDR", "mqls": 910.0, "sqls": 332.0, "opps": 207.0, "wins": 69.0, "mql_to_sql_pct": 36.48, "win_rate_pct": 33.33, "won_arr": 3692353.41}, {"lead_source": "Partner Referral", "mqls": 491.0, "sqls": 305.0, "opps": 199.0, "wins": 65.0, "mql_to_sql_pct": 62.12, "win_rate_pct": 32.66, "won_arr": 3176614.01}, {"lead_source": "Paid Search", "mqls": 768.0, "sqls": 301.0, "opps": 190.0, "wins": 54.0, "mql_to_sql_pct": 39.19, "win_rate_pct": 28.42, "won_arr": 2328001.38}, {"lead_source": "Events & Webinars", "mqls": 357.0, "sqls": 124.0, "opps": 83.0, "wins": 26.0, "mql_to_sql_pct": 34.73, "win_rate_pct": 31.33, "won_arr": 1390411.52}], "forecast_accuracy": [{"quarter": "2025Q1", "actual_bookings": 762379.09, "commit_forecast": 723961.35, "weighted_forecast": 825727.15, "commit_accuracy_pct": 94.96, "weighted_accuracy_pct": 91.69}, {"quarter": "2025Q2", "actual_bookings": 1927688.94, "commit_forecast": 1877204.54, "weighted_forecast": 1729314.98, "commit_accuracy_pct": 97.38, "weighted_accuracy_pct": 89.71}, {"quarter": "2025Q3", "actual_bookings": 1797238.51, "commit_forecast": 1662188.06, "weighted_forecast": 1673810.56, "commit_accuracy_pct": 92.49, "weighted_accuracy_pct": 93.13}, {"quarter": "2025Q4", "actual_bookings": 1933218.24, "commit_forecast": 2004599.09, "weighted_forecast": 2101925.93, "commit_accuracy_pct": 96.31, "weighted_accuracy_pct": 91.27}, {"quarter": "2026Q1", "actual_bookings": 1561628.54, "commit_forecast": 1466672.69, "weighted_forecast": 1680287.59, "commit_accuracy_pct": 93.92, "weighted_accuracy_pct": 92.4}, {"quarter": "2026Q2", "actual_bookings": 2261624.76, "commit_forecast": 2336984.05, "weighted_forecast": 2038830.53, "commit_accuracy_pct": 96.67, "weighted_accuracy_pct": 90.15}, {"quarter": "2026Q3", "actual_bookings": 1796169.0, "commit_forecast": 1849530.37, "weighted_forecast": 1613756.24, "commit_accuracy_pct": 97.03, "weighted_accuracy_pct": 89.84}, {"quarter": "2026Q4", "actual_bookings": 2806439.71, "commit_forecast": 2692463.05, "weighted_forecast": 2825523.69, "commit_accuracy_pct": 95.94, "weighted_accuracy_pct": 99.32}]};
+    const k = D.kpis;
+    document.getElementById("kArr").textContent = "$" + (k.ending_arr / 1e6).toFixed(2) + "M";
+    document.getElementById("kGrowth").textContent = "+" + k.arr_growth_pct.toFixed(1) + "% from $" + (k.starting_arr / 1e6).toFixed(2) + "M";
+    document.getElementById("kNrr").textContent = k.avg_annualized_nrr_pct.toFixed(1) + "%";
+    document.getElementById("kGrr").textContent = "Avg Annualized GRR: " + k.avg_annualized_grr_pct.toFixed(1) + "%";
+    document.getElementById("kWin").textContent = k.opp_to_win_pct.toFixed(1) + "%";
+    document.getElementById("kCycle").textContent = "Avg won cycle: " + k.avg_won_cycle_days.toFixed(1) + " days";
+    document.getElementById("kAcv").textContent = "$" + Math.round(k.avg_won_acv).toLocaleString();
+    document.getElementById("kOpenPipe").textContent = "Open Pipeline: $" + (k.open_pipeline_arr / 1e6).toFixed(2) + "M";
+    document.getElementById("kFc").textContent = k.avg_commit_accuracy_pct.toFixed(1) + "%";
+    document.getElementById("kWeightedFc").textContent = "Weighted forecast: " + k.avg_weighted_accuracy_pct.toFixed(1) + "%";
+
+    new Chart(document.getElementById("arrChart"), {
+      type: "line",
+      data: {
+        labels: D.arr_waterfall.map(a => a.year_month),
+        datasets: [{ label: "Ending ARR ($M)", data: D.arr_waterfall.map(a => +(a.ending_arr / 1e6).toFixed(2)), borderColor: "#1D4ED8", backgroundColor: "rgba(29,78,216,0.12)", fill: true, tension: 0.2 }]
+      },
+      options: { responsive: true }
+    });
+
+    new Chart(document.getElementById("funnelChart"), {
+      type: "bar",
+      data: {
+        labels: ["MQL", "SQL", "Opportunity", "Closed Won"],
+        datasets: [{ label: "Count", data: [k.total_mqls, k.total_sqls, k.total_opps, k.total_closed_won], backgroundColor: ["#1E3A8A", "#2563EB", "#0D9488", "#16A34A"] }]
+      },
+      options: { indexAxis: "y", responsive: true }
+    });
+
+    const rt = document.getElementById("repTable");
+    D.reps_2026.forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + r.rep_name + "</td><td>" + r.segment + "</td><td class='num'>$" + Math.round(r.annual_quota).toLocaleString() + "</td><td class='num'>$" + Math.round(r.closed_won_arr_2026).toLocaleString() + "</td><td class='num'>" + r.quota_attainment_pct.toFixed(1) + "%</td>";
+      rt.appendChild(tr);
+    });
+
+    const st = document.getElementById("srcTable");
+    D.funnel_by_source.forEach(s => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + s.lead_source + "</td><td class='num'>" + s.mqls.toLocaleString() + "</td><td class='num'>" + s.mql_to_sql_pct.toFixed(1) + "%</td><td class='num'>" + s.win_rate_pct.toFixed(1) + "%</td><td class='num'>$" + Math.round(s.won_arr).toLocaleString() + "</td>";
+      st.appendChild(tr);
+    });
+  </script>
+</body>
+</html>
